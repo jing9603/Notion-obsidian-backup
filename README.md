@@ -29,7 +29,7 @@ BACKUP_ROOT/2026-06-14/     ← open this folder as an Obsidian vault
     └── screenshot.png
 ```
 
-Run it once manually, or schedule it weekly — every run produces a fresh snapshot without touching previous ones.
+Run it once manually, or schedule it automatically — every run produces a fresh snapshot without touching previous ones.
 
 ## Quick start
 
@@ -59,7 +59,7 @@ npm run backup
 # In Obsidian: Open folder as vault → select BACKUP_ROOT/2026-06-14/
 ```
 
-To keep it running automatically every Sunday at 09:00, see [Weekly automation](#weekly-automation-macos-launchd) below.
+To keep it running automatically every Wednesday and Sunday at 21:00, see [Automation](#automation-macos-launchd) below.
 
 ## Setup
 
@@ -96,8 +96,9 @@ The first run dumps everything to `BACKUP_ROOT/YYYY-MM-DD/`. Open that folder as
 
 ```
 BACKUP_ROOT/
+├── runs.log                # persistent run history (one JSON line per run)
 └── 2026-06-15/
-    ├── _log.txt            # counts, errors, duration
+    ├── _log.txt            # per-run log: counts, errors, duration
     ├── attachments/        # downloaded images and files
     └── <page-slug>.md      # top-level pages
         <page-slug>/        # child pages live in a sibling folder
@@ -121,27 +122,55 @@ tags: ["planning", "q4"]
 
 Internal Notion links are rewritten to Obsidian `[[wikilinks]]`. Images are downloaded locally.
 
-## Weekly automation (macOS launchd)
+## Run history
 
-1. Edit `com.jessy.notion-backup.plist`:
-   - Update `WorkingDirectory` to the absolute path of this repo.
-   - Update the `node` path (`which node` in your terminal).
+Every run appends one line to `BACKUP_ROOT/runs.log`:
 
-2. Copy to LaunchAgents and load:
+```json
+{"timestamp":"2026-06-14T21:00:00Z","runFolder":"2026-06-14","status":"ok","pagesOk":1354,"pagesFailed":0,"attachments":0,"durationMs":1820000}
+```
+
+`status` is `ok`, `partial` (some pages failed), or `fatal` (nothing exported). Failed pages are included with their slug, Notion ID, and error message.
+
+Useful queries:
+
+```bash
+# summary of all runs
+cat runs.log | jq '{date: .timestamp, status, pagesOk, pagesFailed}'
+
+# show only failed/partial runs
+cat runs.log | jq 'select(.status != "ok")'
+```
+
+## Automation (macOS launchd)
+
+The plist is pre-configured with the correct paths. Load it once:
 
 ```bash
 cp com.jessy.notion-backup.plist ~/Library/LaunchAgents/
 launchctl load ~/Library/LaunchAgents/com.jessy.notion-backup.plist
 ```
 
-Runs every Sunday at 09:00. Logs go to `/tmp/notion-backup.stdout.log`.
+Runs automatically every **Wednesday and Sunday at 21:00**. stdout/stderr go to `/tmp/notion-backup.stdout.log` and `/tmp/notion-backup.stderr.log`.
 
-To unload: `launchctl unload ~/Library/LaunchAgents/com.jessy.notion-backup.plist`
+**If the Mac is asleep** at the scheduled time, launchd catches up and runs immediately on wake. **If it's shut down**, that run is skipped — the next scheduled run picks up.
+
+To verify it's loaded:
+
+```bash
+launchctl list | grep notion-backup
+```
+
+To unload (e.g. to change the schedule):
+
+```bash
+launchctl unload ~/Library/LaunchAgents/com.jessy.notion-backup.plist
+```
 
 ### Cron alternative
 
 ```cron
-0 9 * * 0 cd /path/to/notion-obsidian-backup && /usr/local/bin/node src/index.js >> ~/notion-backup.log 2>&1
+0 21 * * 3,0 cd /Users/usernow/Documents/dev/Notion-obsidian/notion-obsidian-backup && /opt/homebrew/bin/node src/index.js >> ~/notion-backup.log 2>&1
 ```
 
 ## Optional: retention
@@ -155,4 +184,5 @@ Set `RETENTION_DAYS=90` in `.env` to auto-delete backup folders older than 90 da
 | `NOTION_TOKEN is not set` | Check `.env` exists and has the token |
 | Pages missing from backup | Share them with your integration in Notion (Connections) |
 | Images not rendering in Obsidian | Confirm `attachments/` folder is inside the vault folder |
-| Rate limit errors | The script retries automatically (3× with backoff) |
+| Rate limit errors | Script retries automatically (3× with 5s/15s/30s backoff); back-to-back manual runs can exhaust the limit — wait a few minutes |
+| Missed run (Mac was off) | Run `npm run backup` manually, or wait for the next scheduled run |

@@ -7,22 +7,26 @@
 
   <key>ProgramArguments</key>
   <array>
-    <!-- Replace with: `which node` output -->
-    <string>/usr/local/bin/node</string>
+    <string>/opt/homebrew/bin/node</string>
     <string>src/index.js</string>
   </array>
 
   <key>WorkingDirectory</key>
-  <!-- Replace with the absolute path to this repo -->
-  <string>/Users/jessy/Documents/dev/notion-obsidian-backup</string>
+  <string>/Users/usernow/Documents/dev/Notion-obsidian/notion-obsidian-backup</string>
 
   <key>StartCalendarInterval</key>
-  <dict>
-    <!-- Sunday = 0, 09:00 -->
-    <key>Weekday</key><integer>0</integer>
-    <key>Hour</key><integer>9</integer>
-    <key>Minute</key><integer>0</integer>
-  </dict>
+  <array>
+    <dict>
+      <key>Weekday</key><integer>3</integer>  <!-- Wednesday -->
+      <key>Hour</key><integer>21</integer>
+      <key>Minute</key><integer>0</integer>
+    </dict>
+    <dict>
+      <key>Weekday</key><integer>0</integer>  <!-- Sunday -->
+      <key>Hour</key><integer>21</integer>
+      <key>Minute</key><integer>0</integer>
+    </dict>
+  </array>
 
   <key>StandardOutPath</key>
   <string>/tmp/notion-backup.stdout.log</string>
@@ -32,9 +36,8 @@
 
   <key>EnvironmentVariables</key>
   <dict>
-    <!-- launchd doesn't inherit your shell env; set PATH so `node` is found -->
     <key>PATH</key>
-    <string>/usr/local/bin:/usr/bin:/bin</string>
+    <string>/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin</string>
   </dict>
 </dict>
 </plist>

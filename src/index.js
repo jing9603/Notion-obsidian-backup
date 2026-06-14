@@ -7,7 +7,7 @@ import { initConverter, convertPage } from './convert.js';
 import { initAttachmentsDir, getAttachmentCount } from './attachments.js';
 import { createRunDir, makeSlug, uniqueSlug, buildFrontmatter, writePage, ensureDir } from './vault.js';
 import { pruneOldBackups } from './pruner.js';
-import { initLogger, log, logError, logSummary } from './logger.js';
+import { initLogger, log, logError, logSummary, appendRunHistory } from './logger.js';
 
 // ── Validation ──────────────────────────────────────────────────────────────
 
@@ -104,6 +104,7 @@ async function main() {
   const limit = pLimit(1);
   let pagesOk = 0;
   let pagesFailed = 0;
+  const failedPages = [];
 
   const allItems = [...pages, ...databases];
 
@@ -132,18 +133,23 @@ async function main() {
       log(`✓ ${entry.slug}`);
     } catch (err) {
       logError(`Failed: ${entry.slug} (${item.id})`, err);
+      failedPages.push({ slug: entry.slug, id: item.id, error: err.message });
       pagesFailed++;
     }
   })));
 
   if (RETENTION) pruneOldBackups(BACKUP_ROOT, RETENTION);
 
-  logSummary({
+  const stats = {
     pagesOk,
     pagesFailed,
     attachments: getAttachmentCount(),
     durationMs: Date.now() - start,
-  });
+    failed: failedPages,
+  };
+
+  logSummary(stats);
+  appendRunHistory(BACKUP_ROOT, { runDir, ...stats });
 
   if (pagesFailed > 0) process.exit(1);
 }

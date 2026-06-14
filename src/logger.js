@@ -1,5 +1,5 @@
 import { appendFileSync, writeFileSync } from 'fs';
-import { join } from 'path';
+import { join, basename } from 'path';
 
 let logFile = null;
 
@@ -31,4 +31,19 @@ export function logSummary(stats) {
   ].join('\n');
   console.log(lines);
   if (logFile) appendFileSync(logFile, lines + '\n');
+}
+
+// Appends one JSONL line to BACKUP_ROOT/runs.log — persistent across all runs.
+export function appendRunHistory(backupRoot, { runDir, pagesOk, pagesFailed, attachments, durationMs, failed }) {
+  const entry = {
+    timestamp: new Date().toISOString(),
+    runFolder: basename(runDir),
+    status: pagesFailed === 0 ? 'ok' : pagesOk === 0 ? 'fatal' : 'partial',
+    pagesOk,
+    pagesFailed,
+    attachments,
+    durationMs,
+    ...(failed.length ? { failed } : {}),
+  };
+  appendFileSync(join(backupRoot, 'runs.log'), JSON.stringify(entry) + '\n');
 }
